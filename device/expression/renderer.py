@@ -43,6 +43,7 @@ class ExpressiveFaceRenderer:
         self._tts_level = 0.0
         self._mic_level = 0.0
         self._subtitle = ""
+        self._subtitle_t0 = time.monotonic()
         self._icon = "clock"
         self._pg: Any = None
         self._screen: Any = None
@@ -122,7 +123,7 @@ class ExpressiveFaceRenderer:
         self._draw_brows(surface, cx, cy, unit, pose, color)
         self._draw_mouth(surface, cx, int(cy + 120 * unit), unit, pose)
         self._draw_overlay(surface, w, h, cx, cy, unit, color, now)
-        self._draw_texts(surface, w, h, color)
+        self._draw_texts(surface, w, h, color, now)
 
     # -- partes de la cara -----------------------------------------------------
     def _draw_eyes(self, surf: Any, cx: int, cy: int, u: float, pose: dict, now: float) -> None:
@@ -228,16 +229,50 @@ class ExpressiveFaceRenderer:
             pg.draw.line(surf, color, (x, y), (x, y - r * 0.6), max(2, int(4 * u)))
             pg.draw.line(surf, color, (x, y), (x + r * 0.45, y), max(2, int(4 * u)))
 
-    def _draw_texts(self, surf: Any, w: int, h: int, color: tuple) -> None:
+    def _draw_texts(self, surf: Any, w: int, h: int, color: tuple, now: float) -> None:
         label_font = self._font(int(self._tokens.typography.get("label_size", 18)))
         label = self._tokens.state_labels.get(self._to.value, self._to.value)
         surf.blit(label_font.render(label, True, color), (16, 12))
         if self._subtitle and self._to in (S.RESPUESTA, S.NOTIFICACION, S.ERROR, S.EJECUCION):
-            font = self._font(int(self._tokens.typography.get("subtitle_size", 26)))
-            lines = _wrap(self._subtitle, font, int(w * 0.9))[-2:]
-            for i, line in enumerate(lines):
-                img = font.render(line, True, self._tokens.subtitle)
-                surf.blit(img, (w // 2 - img.get_width() // 2, int(h * 0.79) + i * (font.get_height() + 4)))
+            self._draw_subtitle(surf, w, h, now)
+
+    def _draw_subtitle(self, surf: Any, w: int, h: int, now: float) -> None:
+        """Dibuja el subtitulo completo: nunca se queda solo con el final del texto.
+
+        Primero reduce el tamano de letra para que quepan todas las lineas en la
+        zona baja de la pantalla. Si aun asi no caben, muestra la primera pagina
+        y va desplazando el texto para que el usuario pueda leerlo entero.
+        """
+        max_w = int(w * 0.9)
+        bottom = h - max(16, int(h * 0.03))
+        top_limit = int(h * 0.62)
+        default_top = int(h * 0.79)
+        base_size = max(12, int(self._tokens.typography.get("subtitle_size", 26)))
+        min_size = max(10, base_size // 2)
+        available = max(1, bottom - top_limit)
+
+        font = self._font(base_size)
+        lines = _wrap(self._subtitle, font, max_w)
+        line_h = font.get_height() + 4
+        for size in range(base_size - 1, min_size - 1, -1):
+            if len(lines) * line_h <= available:
+                break
+            font = self._font(size)
+            lines = _wrap(self._subtitle, font, max_w)
+            line_h = font.get_height() + 4
+
+        max_lines = max(1, available // line_h)
+        if len(lines) > max_lines:
+            # Pagina desplazandose poco a poco; empieza por el principio del texto.
+            elapsed = max(0.0, now - self._subtitle_t0 - 1.5)
+            first = min(len(lines) - max_lines, int(elapsed // 1.5))
+            lines = lines[first:first + max_lines]
+
+        block_h = len(lines) * line_h
+        y = default_top if block_h <= bottom - default_top else bottom - block_h
+        for i, line in enumerate(lines):
+            img = font.render(line, True, self._tokens.subtitle)
+            surf.blit(img, (w // 2 - img.get_width() // 2, y + i * line_h))
 
     # -- internos -----------------------------------------------------------
     def _progress(self) -> float:
@@ -266,6 +301,7 @@ class ExpressiveFaceRenderer:
 
     def _on_text(self, event: Event) -> None:
         self._subtitle = str(event.payload.get("text", ""))
+        self._subtitle_t0 = time.monotonic()
 
     def _on_intent(self, event: Event) -> None:
         intent = event.payload.get("intent", "")

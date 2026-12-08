@@ -111,6 +111,50 @@ def test_mouth_follows_tts_amplitude():
     assert opened > 0.6 and closed < 0.05
 
 
+def test_long_subtitle_starts_at_the_beginning(bus):
+    from device.expression.renderer import ExpressiveFaceRenderer
+
+    tokens = DesignTokens()
+    renderer = ExpressiveFaceRenderer(bus, FaceInterpolator(tokens), AudioReactiveAnimator(), tokens, headless=True)
+    renderer.force_state(S.RESPUESTA)
+    renderer._subtitle = " ".join(f"palabra{i}" for i in range(120))
+    renderer._subtitle_t0 = 0.0
+
+    class FakeImage:
+        def __init__(self, text: str, width: int) -> None:
+            self.text = text
+            self._width = width
+
+        def get_width(self) -> int:
+            return self._width
+
+    class FakeFont:
+        def __init__(self, size: int) -> None:
+            self.char_w = max(1, size // 2)
+
+        def size(self, text: str) -> tuple[int, int]:
+            return len(text) * self.char_w, 20
+
+        def get_height(self) -> int:
+            return 20
+
+        def render(self, text: str, antialias: bool, color: tuple) -> FakeImage:
+            return FakeImage(text, len(text) * self.char_w)
+
+    class FakeSurface:
+        def __init__(self) -> None:
+            self.texts: list[str] = []
+
+        def blit(self, image: FakeImage, pos: tuple) -> None:
+            self.texts.append(image.text)
+
+    renderer._font = lambda size: FakeFont(size)  # type: ignore[method-assign]
+    surface = FakeSurface()
+    renderer._draw_subtitle(surface, 800, 480, now=0.0)  # type: ignore[arg-type]
+
+    assert surface.texts and surface.texts[0].startswith("palabra0")
+
+
 def test_renderer_draws_every_state_headless(bus):
     pygame = pytest.importorskip("pygame")
     from device.expression.renderer import ExpressiveFaceRenderer
