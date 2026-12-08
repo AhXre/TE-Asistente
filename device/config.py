@@ -9,16 +9,40 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _parse_dotenv_value(raw: str) -> str:
+    """Extrae el valor de una asignación .env (soporta comillas y comentarios inline)."""
+    value = raw.strip()
+    if not value:
+        return ""
+    if value[0] in ('"', "'"):
+        quote = value[0]
+        end = value.find(quote, 1)
+        if end != -1:
+            return value[1:end]
+        # Comilla sin cerrar: se toma el contenido tal cual.
+        return value[1:]
+    # Sin comillas: recorta comentario inline (KEY=value  # comentario).
+    for i, ch in enumerate(value):
+        if ch == "#" and (i == 0 or value[i - 1].isspace()):
+            return value[:i].rstrip()
+    return value
+
+
 def load_dotenv(path: Path = ROOT / ".env") -> None:
     """Carga KEY=VALUE de .env sin pisar variables ya definidas (sin dependencias)."""
     if not path.exists():
         return
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
+        if line.lower().startswith("export "):
+            line = line[7:].lstrip()
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+        key = key.strip()
+        if not key:
+            continue
+        os.environ.setdefault(key, _parse_dotenv_value(value))
 
 
 def _env(key: str, default: str = "") -> str:
