@@ -4,6 +4,12 @@ Una sola base de código. En Android/iOS se abre `MobileAppModule`; en Windows/L
 
 > Importante: este código **no se compiló** en el entorno donde se generó (no había SDK de Flutter). Revisen `flutter analyze` antes de la demo.
 
+## Deuda técnica (conocida)
+
+- **Migración `material` → `material_ui`/`cupertino_ui` (Flutter 3.47+, no bloqueante).** `flutter analyze` (Flutter 3.50) reporta 11 `info` de `deprecated_member_use`: `package:flutter/material.dart` ya no es la ruta recomendada, `DropdownButtonFormField.value` pasó a `initialValue` y `Color.withOpacity` a `withValues()`. El CI usa `flutter analyze --no-fatal-infos` para no fallar por estos avisos mientras el prototipo es estable.
+  - Arreglos seguros (sin cambio de paquete): `withOpacity(x)` → `withValues(alpha: x)` en `lib/shared/flutter_face_mirror_widget.dart`, y `value:` → `initialValue:` en el `DropdownButtonFormField` de `lib/shared/common_widgets.dart`.
+  - Migración completa: `flutter pub add material_ui cupertino_ui`, reemplazar `package:flutter/material.dart` por `package:material_ui/material_ui.dart`, importar localizadores desde `material_ui`/`cupertino_ui`, y envolver `MaterialApp` con `MaterialUiCompatibilityBridge` (puente temporal) porque `table_calendar` y `mobile_scanner` aún dependen de `material.dart` legacy. Requiere prueba visual en móvil y escritorio.
+
 ## Primer arranque
 
 ```bash
