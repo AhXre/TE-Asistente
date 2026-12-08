@@ -1,0 +1,32 @@
+# Backend completo:  cd deploy && docker compose --env-file ../.env up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: asistente
+      POSTGRES_USER: asistente
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-asistente}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asistente"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://asistente:${POSTGRES_PASSWORD:-asistente}@db:5432/asistente
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto}
+      FCM_CREDENTIALS: ${FCM_CREDENTIALS:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

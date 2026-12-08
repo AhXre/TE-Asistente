@@ -1,0 +1,121 @@
+@startuml AsistenteTecnologico
+' Diagrama de clases v1.1 - refleja el codigo del repositorio.
+' Lo marcado con <<ext>> son extensiones al diagrama original v1.0
+' (justificadas en docs/CONTRATOS.md). Si el equipo las acepta, este archivo
+' es el nuevo contrato que se pega en el "Prompt Maestro".
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+
+package "P0: Contratos Globales (device/contracts.py)" {
+  class Event { +topic: str\n+payload: dict\n+timestamp: datetime }
+  enum AssistantState { ESPERA\nESCUCHA\nPROCESAMIENTO\nEJECUCION\nRESPUESTA\nNOTIFICACION\nERROR }
+  class Transcript { +text: str\n+confidence: float\n+lang: str }
+  class AudioSegment { +pcm_data: bytes\n+sample_rate: int\n+duration_ms: float }
+  class Action { +action_type: str\n+intent: str\n+params: dict\n+requires_confirmation: bool\n+clarification_prompt: str }
+  class IntentResult { +intent: str\n+confidence: float\n+slots: dict\n+faltantes: list\n+referencia: str }
+  class ReminderDTO { +id: UUID\n+user_id: UUID\n+content: str\n+due_at: datetime\n+recurrence: str\n+status: str\n+origin: str\n+version: int\n+updated_at: datetime\n+deleted_at: datetime }
+  class SkillResult { +success: bool\n+speech: str\n+data: dict\n+expect_reply: bool }
+  class SettingsDTO { +user_id: UUID\n+assistant_name: str\n+voice: str\n+quiet_hours: str\n+timezone: str }
+  class TurnDTO { +id: UUID\n+user_id: UUID\n+device_id: UUID\n+user_text: str\n+intent: str\n+response_text: str\n+created_at: datetime }
+  class Topics <<ext>> { constantes de los topics del bus }
+}
+
+package "P1: Core y Orquestador (device/core)" {
+  interface IEventBus { +publish(topic: str, payload: dict): void\n+subscribe(topic: str, handler: Callable): void }
+  class AsyncEventBus { -subscribers: dict\n+publish(...)\n+subscribe(...)\n+bind_loop(loop) <<ext>> }
+  class StateMachine { -current_state: AssistantState\n-bus: IEventBus\n-valid_transitions: dict\n+transition_to(target, trigger): bool\n+handle_timeout(): void\n+get_state(): AssistantState }
+  class SupervisorWatchdog { -bus: IEventBus\n-module_heartbeats: dict\n+check_health(): void\n+restart_module(name): void\n+log_error(module, err): void\n+watch(name, restart) <<ext>> }
+  class AssistantOrchestrator { -bus: IEventBus\n-state_machine: StateMachine\n+start_pipeline(): void\n+shutdown(): void }
+  AsyncEventBus ..|> IEventBus
+}
+
+package "P2: Periferico ESP32 USB (device/hardware)" {
+  interface IHardwareBridge { +connect(port, baudrate): bool\n+send_led_state(state): void\n+listen_serial_loop(): void }
+  class SerialHardwareBridge <<Mini PC Python>> { -port_name: str\n-baudrate: int\n-bus: IEventBus\n+connect(...)\n+listen_serial_loop()\n+on_state_changed(event)\n+send_led_state(state) }
+  class ESP32FirmwareController <<ESP32 C++>> { -pin_button: int\n-pin_led_rgb: int\n+loop_read_button()\n+apply_led_pattern(state_name)\n+send_serial_json(event_type) }
+  SerialHardwareBridge ..|> IHardwareBridge
+  SerialHardwareBridge <..> ESP32FirmwareController : USB Serial JSON
+}
+
+package "P3: Audio I/O y TTS (device/audio, device/tts)" {
+  class AudioInputManager { -bus\n-wake_detector\n-vad_processor\n+capture_stream(): bytes\n+apply_agc_and_denoise(frame): bytes\n+calculate_rms_volume(frame): float }
+  class WakeWordDetector { -model_path: str\n+detect(frame: bytes): bool }
+  class SileroVADProcessor { -silence_timeout_sec: int\n+record_until_silence(): AudioSegment }
+  interface ITTSProvider { +synthesize(text): AudioSegment }
+  class PiperTTSAdapter { -frequent_phrases_cache: dict\n-bus\n+synthesize(text)\n+play_with_amplitude_events(audio) }
+  PiperTTSAdapter ..|> ITTSProvider
+  AudioInputManager --> WakeWordDetector
+  AudioInputManager --> SileroVADProcessor
+}
+
+package "P4: STT y NLU Hibrido (device/stt, device/nlu)" {
+  interface ISTTProvider { +transcribe(audio): Transcript }
+  class FasterWhisperSTT
+  class VoskFallbackSTT
+  class STTManager { -primary\n-fallback\n+transcribe_with_fallback(audio): Transcript }
+  class LocalFastClassifier { +predict_basic_intent(text): IntentResult }
+  class StructuredLLMParser { +extract_intent_and_slots(text, ctx: str): IntentResult }
+  class DateNormalizer { -timezone: str\n+normalize_slots(slots): dict }
+  class HybridNLUEngine { -fast_clf\n-llm_parser\n-date_norm\n+parse(transcript, ctx): IntentResult }
+  class LLMClient <<ext>> { cliente OpenAI-compatible compartido con QASkill }
+  FasterWhisperSTT ..|> ISTTProvider
+  VoskFallbackSTT ..|> ISTTProvider
+}
+
+package "P5: Dialogo y Skills Basicas (device/dialogue, device/skills)" {
+  class SessionContext { +recent_turns: list\n+last_intent: str\n+pending_slots: dict\n+last_reminder_id: UUID\n+updated_at: datetime\n+is_expired(ttl_sec): bool\n+clear(): void }
+  class DialogueManager { -context\n+process_intent(intent_res): Action\n+resolve_anaphora(intent_res): IntentResult\n+check_confidence_thresholds(intent_res): Action }
+  interface ISkill { +can_handle(intent): bool\n+handle(action, ctx): SkillResult }
+  class SkillRouter { -registered_skills: list\n+register(skill)\n+route(action, ctx): SkillResult }
+  class TimeDateSkill
+  class QASkill { -offline_faq_db: dict }
+  class HelpSkill
+  TimeDateSkill ..|> ISkill
+  QASkill ..|> ISkill
+  HelpSkill ..|> ISkill
+  DialogueManager *-- SessionContext
+  SkillRouter o-- ISkill
+}
+
+package "P6: SQLite, Outbox y Recordatorios (device/storage)" {
+  class SQLiteDatabase { +execute(query, params): Any\n+init_schema(): void\n+transaction() <<ext>> }
+  class LocalReminderRepository { -db\n+save(reminder, *, track=True)\n+find_by_query(text_or_date): list\n+update(reminder, *, track=True)\n+soft_delete(id, *, track=True): bool\n+get(id) <<ext>> }
+  class OutboxQueueRepository { -db\n+enqueue_change(entity, op, payload)\n+get_pending_batch(): list\n+mark_synced(ids, new_cursor)\n+get_cursor() <<ext>>\n+pending_count() <<ext>> }
+  class LocalReminderScheduler { -repo\n-bus\n+check_due_loop(): void\n+snooze_reminder(id, minutes)\n+fire_due() <<ext>> }
+  class ReminderSkill { -repo\n-outbox\n+can_handle(intent)\n+handle(action, ctx) }
+  ReminderSkill ..|> ISkill
+}
+
+package "P7: Motor Expresivo / Cara (device/expression)" {
+  class DesignTokens { +state_colors: dict\n+eye_shapes: dict\n+animation_timings: dict }
+  class FaceInterpolator { +interpolate_pose(from_s, to_s, p): dict }
+  class AudioReactiveAnimator { +compute_mouth_openness(tts_amp): float\n+compute_voice_wave(mic_rms): list }
+  class ExpressiveFaceRenderer { -bus\n-interpolator\n-audio_anim\n+on_state_changed(event)\n+render_frame_30fps() }
+}
+
+package "P8: Backend Cloud y SyncClient (backend/app, device/sync)" {
+  class PostgresRepository { +upsert_reminder(dto): ReminderDTO\n+get_changes_since(user_id, cursor): list\n+save_turn(turn) }
+  class RESTController { -repo\n+crud_reminders()\n+get_sync_delta(since): dict\n+pair_device_qr(token): dict }
+  class RealtimeWebSocketGateway { -active_connections: dict\n+broadcast_to_user(user_id, event)\n+handle_device_state(device_id, state) }
+  class CloudPushScheduler { +send_fcm_push(user_id, rem, fire_id) }
+  class DeviceSyncClient <<Mini PC Python>> { -outbox\n-local_repo\n-bus\n+flush_outbox_to_cloud()\n+pull_delta_from_cloud()\n+maintain_ws_connection() }
+}
+
+package "P9 y P10: Apps (apps/assistant_app)" {
+  class FlutterSharedSyncService <<Flutter>> { +syncLocalSQLiteWithBackend()\n+listenWebSocketStream(): Stream }
+  class FlutterFaceMirrorWidget <<Flutter>> { +renderLiveState(state): Widget }
+  class MobileAppModule <<Persona 9>> { +scanQRToPairDevice()\n+handleFCMPushNotification()\n+showRemindersCRUD(): Widget }
+  class DesktopAppModule <<Persona 10>> { +showCalendarView(): Widget\n+exportConversationHistory(): File\n+showDeviceDiagnosticsAndLogs(): Widget }
+}
+
+AssistantOrchestrator --> StateMachine
+AudioInputManager ..> IEventBus : wake.detected / audio.captured
+ExpressiveFaceRenderer ..> IEventBus : escucha state.changed
+SerialHardwareBridge ..> IEventBus : button.pressed
+LocalReminderScheduler ..> IEventBus : reminder.due
+DeviceSyncClient ..> RealtimeWebSocketGateway : WSS
+DeviceSyncClient ..> RESTController : HTTPS REST
+FlutterSharedSyncService ..> RealtimeWebSocketGateway : WSS
+FlutterSharedSyncService ..> RESTController : HTTPS
+@enduml

@@ -1,0 +1,15 @@
+# Nucleo del dispositivo (Mini PC / Raspberry Pi) - Python 3.11+
+numpy>=1.26
+httpx>=0.27
+websockets>=12
+python-dateutil>=2.9
+tzdata>=2024.1          # zonas horarias en Windows
+pyserial>=3.5           # P2 ESP32 por USB
+sounddevice>=0.4.6      # P3 microfono y bocina (requiere PortAudio)
+openwakeword>=0.6.0     # P3 palabra de activacion
+silero-vad>=5.1         # P3 deteccion de voz (opcional: sin el se usa VAD por energia)
+faster-whisper>=1.0.3   # P4 STT principal
+vosk>=0.3.45            # P4 STT de respaldo offline
+pygame>=2.5             # P7 cara
+qrcode[pil]>=7.4        # P8 QR de emparejamiento
+# Piper TTS: se instala como binario (ver deploy/install_device.sh)

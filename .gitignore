@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/
+models/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+apps/assistant_app/build/
+apps/assistant_app/.dart_tool/
+apps/assistant_app/.flutter-plugins*
+
+# Revisión interna de la rúbrica (no forma parte de la entrega)
+docs/REVISION_RUBRICA.md

@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IntentResult",
+  "type": "object",
+  "required": [
+    "intent",
+    "confidence",
+    "slots",
+    "faltantes"
+  ],
+  "properties": {
+    "intent": {
+      "enum": [
+        "consultar_hora",
+        "consultar_fecha",
+        "crear_recordatorio",
+        "listar_recordatorios",
+        "modificar_recordatorio",
+        "eliminar_recordatorio",
+        "posponer_recordatorio",
+        "completar_recordatorio",
+        "pregunta_general",
+        "ayuda",
+        "cancelar",
+        "confirmar",
+        "negar",
+        "desconocido"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "slots": {
+      "type": "object",
+      "properties": {
+        "contenido": {
+          "type": "string"
+        },
+        "fecha_hora": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fecha": {
+          "type": "string",
+          "format": "date"
+        },
+        "hora": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "recurrencia": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "referencia": {
+          "type": "string"
+        },
+        "minutos": {
+          "type": "integer"
+        },
+        "dia": {
+          "type": "string",
+          "format": "date"
+        },
+        "pregunta": {
+          "type": "string"
+        }
+      }
+    },
+    "faltantes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "referencia": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

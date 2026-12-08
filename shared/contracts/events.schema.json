@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "asistente/events.schema.json",
+  "title": "Eventos del bus del Asistente",
+  "description": "Payload de cada topic. Fuente: device/contracts.py y docs/CONTRATOS.md",
+  "$defs": {
+    "state": {
+      "enum": [
+        "ESPERA",
+        "ESCUCHA",
+        "PROCESAMIENTO",
+        "EJECUCION",
+        "RESPUESTA",
+        "NOTIFICACION",
+        "ERROR"
+      ]
+    }
+  },
+  "topics": {
+    "wake.detected": {
+      "type": "object",
+      "required": [
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "source": {
+          "const": "mic"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "button.pressed": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "short",
+            "long"
+          ]
+        }
+      }
+    },
+    "state.changed": {
+      "type": "object",
+      "required": [
+        "new_state",
+        "reason"
+      ],
+      "properties": {
+        "new_state": {
+          "$ref": "#/$defs/state"
+        },
+        "previous_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/state"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "audio.captured": {
+      "type": "object",
+      "required": [
+        "duration_ms",
+        "pcm_data",
+        "sample_rate"
+      ],
+      "properties": {
+        "duration_ms": {
+          "type": "number"
+        },
+        "pcm_data": {
+          "description": "bytes PCM int16 mono"
+        },
+        "sample_rate": {
+          "type": "integer"
+        }
+      }
+    },
+    "tts.amplitude": {
+      "type": "object",
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "mic.amplitude": {
+      "type": "object",
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "reminder.due": {
+      "type": "object",
+      "required": [
+        "reminder_id",
+        "content",
+        "fire_id"
+      ],
+      "properties": {
+        "reminder_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "content": {
+          "type": "string"
+        },
+        "fire_id": {
+          "type": "string"
+        },
+        "late_minutes": {
+          "type": "number"
+        }
+      }
+    },
+    "intent.resolved": {
+      "type": "object",
+      "required": [
+        "intent",
+        "confidence"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "slots": {
+          "type": "object"
+        }
+      }
+    },
+    "response.text": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "text.input": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "turn.completed": {
+      "type": "object",
+      "required": [
+        "id",
+        "user_text",
+        "intent",
+        "response_text",
+        "created_at"
+      ]
+    },
+    "system.heartbeat": {
+      "type": "object",
+      "required": [
+        "module"
+      ],
+      "properties": {
+        "module": {
+          "type": "string"
+        }
+      }
+    },
+    "error.module": {
+      "type": "object",
+      "required": [
+        "module",
+        "error"
+      ],
+      "properties": {
+        "module": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "critical": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sync.status": {
+      "type": "object",
+      "properties": {
+        "online": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

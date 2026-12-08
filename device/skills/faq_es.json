@@ -1,0 +1,17 @@
+{
+  "que es un transistor": "Un transistor es un componente electrónico que funciona como interruptor o amplificador. Controla una corriente grande con una corriente o voltaje pequeño, y es la base de todos los chips modernos.",
+  "cuantos planetas hay en el sistema solar": "El sistema solar tiene ocho planetas: Mercurio, Venus, la Tierra, Marte, Júpiter, Saturno, Urano y Neptuno.",
+  "que es la inteligencia artificial": "La inteligencia artificial es la rama de la computación que crea sistemas capaces de realizar tareas que normalmente requieren inteligencia humana, como entender el lenguaje o reconocer imágenes.",
+  "que es un microcontrolador": "Un microcontrolador es una pequeña computadora en un solo chip, con procesador, memoria y pines de entrada y salida. El ESP32 es un ejemplo muy usado en proyectos de internet de las cosas.",
+  "que es internet": "Internet es una red mundial de computadoras conectadas que intercambian información usando protocolos comunes, como TCP/IP.",
+  "que es un algoritmo": "Un algoritmo es una secuencia finita de pasos bien definidos para resolver un problema o realizar una tarea.",
+  "cual es la capital de mexico": "La capital de México es la Ciudad de México.",
+  "quien invento la computadora": "No hay un único inventor. Charles Babbage diseñó la máquina analítica en el siglo diecinueve y Alan Turing sentó las bases teóricas de la computación moderna.",
+  "que es un procesador": "El procesador o CPU es el chip que ejecuta las instrucciones de los programas. Hace cálculos y coordina al resto de los componentes de la computadora.",
+  "que es la memoria ram": "La memoria RAM es la memoria de trabajo de la computadora. Guarda temporalmente los datos que se están usando y se borra al apagar el equipo.",
+  "que es python": "Python es un lenguaje de programación popular por su sintaxis sencilla. Se usa en ciencia de datos, inteligencia artificial, automatización y desarrollo web.",
+  "como funcionas": "Escucho tu voz, la convierto en texto, entiendo lo que quieres y ejecuto la acción, como crear un recordatorio. Luego te respondo en voz alta.",
+  "que es un sensor": "Un sensor es un dispositivo que detecta una magnitud física, como temperatura, luz o movimiento, y la convierte en una señal que un circuito puede leer.",
+  "que es la nube": "La nube son servidores accesibles por internet que guardan datos y ejecutan programas, para que no dependas solo de tu propio equipo.",
+  "cuanto mide la tierra": "La Tierra mide unos doce mil setecientos kilómetros de diámetro y unos cuarenta mil kilómetros de circunferencia en el ecuador."
+}

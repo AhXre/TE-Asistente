@@ -1,0 +1,20 @@
+# Servicio systemd del dispositivo. Lo instala deploy/install_device.sh.
+# systemd reinicia el proceso si se cae o si deja de responder (criterio 6.2).
+[Unit]
+Description=Asistente Tecnologico Inteligente
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+Environment=PYTHONUNBUFFERED=1
+Environment=SDL_VIDEODRIVER=kmsdrm
+ExecStart=__DIR__/.venv/bin/python -m device.main --fullscreen
+Restart=always
+RestartSec=3
+SupplementaryGroups=audio video dialout input
+
+[Install]
+WantedBy=multi-user.target
